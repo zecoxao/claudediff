@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+# analysis artifacts
+*.i64
+*.idb
+*.bin
+*.elf
+export_*.json
+map_*.json
+*.map.json

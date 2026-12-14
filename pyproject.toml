@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "claudediff"
+version = "0.0.1"
+description = "BinDiff-style function matcher for two versions of a binary, via IDA-exported semantic anchors and call-graph propagation."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "zecoxao" }]
+keywords = ["bindiff", "ida", "reverse-engineering", "binary-diffing", "porting"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Security",
+    "Topic :: Software Development :: Disassemblers",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# only needed for the local masked-signature verifier, not for matching
+sig = ["capstone>=5.0"]
+
+[project.urls]
+Homepage = "https://github.com/zecoxao/claudediff"
+Issues = "https://github.com/zecoxao/claudediff/issues"
+
+[project.scripts]
+claudediff = "claudediff.cli:main"
+
+[tool.setuptools]
+packages = ["claudediff"]
+
+[tool.setuptools.package-data]
+claudediff = ["ida_export.py"]
