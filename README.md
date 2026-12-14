@@ -31,10 +31,12 @@ target.
    - *anchor pass* — functions with a unique, identical `(strings | named refs)`
      fingerprint in both binaries are matched with high confidence; exact
      non-auto symbol names match too;
-   - *propagation* — from each matched pair, unmatched callees are matched to
-     each other by a secondary score (size / instruction-count closeness,
-     prologue similarity, shared anchors), accepting a pair only when there is a
-     clear, unambiguous winner. Repeats until stable.
+   - *propagation* — from each matched pair, unmatched neighbors in **both**
+     directions (callees *and* callers) are matched to each other by a secondary
+     score (size / instruction-count closeness, prologue similarity, shared
+     anchors), accepting a pair only when it is an unambiguous **mutual** best
+     (A's best is A', and A''s best is A, each clear of the runner-up). Localized
+     candidate sets only; iterates to convergence.
 3. **Lookup** (`claudediff lookup`): map any old address through the result.
 
 The matcher is tuned for **precision over recall**: it would rather leave a

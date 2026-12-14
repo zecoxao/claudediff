@@ -112,33 +112,61 @@ class Matcher:
             if oes and nes and len(oes) == 1 and len(nes) == 1:
                 self._add(oes[0], nes[0], 0.98, "anchor")
 
-    # ---- propagation ---------------------------------------------------
-    def _propagate(self, min_conf=0.80, margin=0.12, rounds=8):
+    def _build_callers(self):
+        self.old_callers, self.new_callers = {}, {}
+        for e, f in self.old.items():
+            for c in f["callees"]:
+                self.old_callers.setdefault(c, []).append(e)
+        for e, f in self.new.items():
+            for c in f["callees"]:
+                self.new_callers.setdefault(c, []).append(e)
+
+    CAP = 48  # propagation only disambiguates small, localized candidate sets;
+              # a widely-called helper has thousands of callers and no useful signal
+
+    def _match_set(self, oset, nset, min_conf, margin):
+        """Greedily match two small candidate sets by secondary score, accepting
+        a pair only when it is an unambiguous mutual winner. Returns #added."""
+        oset = [o for o in oset if o in self.old and o not in self.m]
+        nset = [n for n in nset if n in self.new and n not in self.used_new]
+        if not oset or not nset or len(oset) > self.CAP or len(nset) > self.CAP:
+            return 0
+        added = 0
+        for o in list(oset):
+            scored = sorted(((_secondary(self.old[o], self.new[n]), n) for n in nset),
+                            reverse=True)
+            if not scored:
+                continue
+            best, bn = scored[0]
+            second = scored[1][0] if len(scored) > 1 else 0.0
+            if best < min_conf or (best - second) < margin:
+                continue
+            # symmetry: o must also be bn's clear best among the old candidates
+            rev = sorted(((_secondary(self.old[x], self.new[bn]), x) for x in oset),
+                         reverse=True)
+            if rev[0][1] != o or (rev[0][0] - (rev[1][0] if len(rev) > 1 else 0.0)) < margin:
+                continue
+            if self._add(o, bn, round(best, 3), "prop"):
+                nset.remove(bn)
+                added += 1
+        return added
+
+    # ---- propagation (bidirectional, to convergence) ------------------
+    def _propagate(self, min_conf=0.82, margin=0.12, rounds=40):
         for _ in range(rounds):
-            changed = False
-            for oe, (ne, _c, _v) in list(self.m.items()):
+            changed = 0
+            for oe, ne in [(o, v[0]) for o, v in self.m.items()]:
                 of, nf = self.old.get(oe), self.new.get(ne)
                 if not of or not nf:
                     continue
-                oc = [c for c in of["callees"] if c in self.old and c not in self.m]
-                nc = [c for c in nf["callees"] if c in self.new and c not in self.used_new]
-                if not oc or not nc:
-                    continue
-                for o in oc:
-                    scored = sorted(((_secondary(self.old[o], self.new[n]), n)
-                                     for n in nc), reverse=True)
-                    if not scored:
-                        continue
-                    best, bn = scored[0]
-                    second = scored[1][0] if len(scored) > 1 else 0.0
-                    if best >= min_conf and (best - second) >= margin:
-                        if self._add(o, bn, round(best, 3), "prop"):
-                            nc.remove(bn)
-                            changed = True
+                changed += self._match_set(of["callees"], nf["callees"], min_conf, margin)
+                changed += self._match_set(self.old_callers.get(oe, []),
+                                           self.new_callers.get(ne, []), min_conf, margin)
             if not changed:
                 break
 
     def run(self):
+        self._build_callers()
         self._by_name()
         self._by_fingerprint()
         self._propagate()
